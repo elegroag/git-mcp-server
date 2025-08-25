@@ -13,4 +13,4 @@ trim_trailing_whitespace = true
 dist
 out
 public/
-
+.env

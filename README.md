@@ -1,6 +1,6 @@
 # mcp-server-git
 
-Servidor MCP (Model Context Protocol) para interactuar con repositorios **Git** locales vía **SSE**.
+Servidor MCP (Model Context Protocol) para interactuar con repositorios **Git** locales vía **SSE** y **stdio** (MCP Studio).
 
 ## Requisitos
 
@@ -10,19 +10,41 @@ Servidor MCP (Model Context Protocol) para interactuar con repositorios **Git** 
 ## Instalación
 
 ```bash
-npm install
-npm run build
-npm start
-# o en desarrollo:
-npm run dev
+# Recomendado
+pnpm install
+pnpm run build
+pnpm start
+
+# Desarrollo (SSE)
+pnpm dev
+
+# Desarrollo (stdio para MCP Studio)
+pnpm dev:stdio
 ```
 
-## Por defecto escucha en `http://localhost:5544/sse`. Puedes cambiar:
+## Ejecución y transporte
 
-- PORT (p.ej. PORT=8080)
-- SSE_PATH (p.ej. /mcp)
+### SSE (HTTP)
 
-## Conexión desde un cliente MCP
+- Desarrollo: `pnpm dev`
+- Producción: `pnpm run build && pnpm start`
+- Health: `GET http://localhost:5544/health`
+- SSE endpoint: `http://localhost:5544/sse`
+
+### stdio (MCP Studio)
+
+- Desarrollo: `pnpm dev:stdio`
+- Producción: `pnpm run build && pnpm start:stdio`
+- En MCP Studio, configura el comando del servidor para ejecutarse por stdio (por ejemplo, `pnpm dev:stdio`).
+
+### Variables de entorno
+
+- `PORT` (por defecto: 5544)
+- `SSE_PATH` (por defecto: `/sse`)
+- `MCP_TRANSPORT` puede ser `stdio` o `sse`. Si es `stdio`, se usa transporte stdio.
+- `USE_STDIO` si es `true` o `1`, fuerza modo stdio.
+
+## Conexión desde un cliente MCP (SSE)
 
 Ejemplos dependen del cliente. En general, configura un endpoint SSE:
 

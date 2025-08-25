@@ -31,7 +31,7 @@ async function runGit(repoPath: string, args: string[]) {
 export async function git_status(repo_path: string) {
   // Estado en formato corto y también rama actual
   const branch = (await runGit(repo_path, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
-  const status = await runGit(repo_path, ["status", "--porcelain=v1", "--branch", "-u=all"]);
+  const status = await runGit(repo_path, ["status", "--porcelain=v1", "--branch", "--untracked-files=all"]);
   return `Rama: ${branch}\n${status}`;
 }
 

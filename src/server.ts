@@ -1,6 +1,7 @@
 import http from "http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
@@ -22,6 +23,10 @@ import {
 
 const PORT = Number(process.env.PORT || 5544);
 const SSE_PATH = process.env.SSE_PATH || "/sse";
+const USE_STDIO =
+  process.env.MCP_TRANSPORT === "stdio" ||
+  process.argv.includes("--stdio") ||
+  (/^(1|true)$/i).test(process.env.USE_STDIO ?? "");
 
 // Instancia del servidor MCP
 const mcp = new McpServer(
@@ -165,32 +170,46 @@ mcp.registerTool(
     ok(await git_branch(repo_path, branch_type, contains, not_contains))
 );
 
-// Servidor HTTP + transporte SSE
-const httpServer = http.createServer(async (req, res) => {
-  if (!req.url) {
-    res.statusCode = 400;
-    res.end("Bad Request");
+// Arranque: stdio (para Studio) o SSE (HTTP)
+(async () => {
+  if (USE_STDIO) {
+    // Transporte por stdio para MCP Studio
+    const transport = new StdioServerTransport();
+    await mcp.connect(transport);
     return;
   }
 
-  if (req.method === "GET" && new URL(req.url, `http://${req.headers.host}`).pathname === SSE_PATH) {
-    // Conectar transporte SSE (SDK >= 1.17: endpoint + response)
-    const transport = new SSEServerTransport(SSE_PATH, res);
-    await mcp.connect(transport); // Maneja handshake + sesión
-    return;
-  }
+  // Servidor HTTP + transporte SSE
+  const httpServer = http.createServer(async (req, res) => {
+    if (!req.url) {
+      res.statusCode = 400;
+      res.end("Bad Request");
+      return;
+    }
 
-  if (req.method === "GET" && req.url.startsWith("/health")) {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, name: "mcp-server-git", sse_path: SSE_PATH }));
-    return;
-  }
+    if (req.method === "GET" && new URL(req.url, `http://${req.headers.host}`).pathname === SSE_PATH) {
+      // Conectar transporte SSE (SDK >= 1.17: endpoint + response)
+      const transport = new SSEServerTransport(SSE_PATH, res);
+      await mcp.connect(transport); // Maneja handshake + sesión
+      return;
+    }
 
-  res.statusCode = 404;
-  res.end("Not Found");
-});
+    if (req.method === "GET" && req.url.startsWith("/health")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, name: "mcp-server-git", sse_path: SSE_PATH }));
+      return;
+    }
 
-httpServer.listen(PORT, () => {
+    res.statusCode = 404;
+    res.end("Not Found");
+  });
+
+  httpServer.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log(`mcp-server-git SSE escuchando en http://localhost:${PORT}${SSE_PATH}`);
+  });
+})().catch((err) => {
   // eslint-disable-next-line no-console
-  console.log(`mcp-server-git SSE escuchando en http://localhost:${PORT}${SSE_PATH}`);
+  console.error("Error al iniciar el servidor:", err);
+  process.exit(1);
 });
