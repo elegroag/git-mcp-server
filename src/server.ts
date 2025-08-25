@@ -4,6 +4,8 @@ import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import dotenv from 'dotenv';
+dotenv.config();
 
 import {
   git_status,
@@ -46,7 +48,7 @@ const sseTransports = new Map<string, SSEServerTransport>();
 // Instancia del servidor MCP
 const mcp = new McpServer(
   {
-    name: "mcp-server-git",
+    name: "git-mcp-server",
     version: "0.1.0",
   },
   {
