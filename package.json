@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start:see": "node dist/server.js",
     "start:stdio": "MCP_TRANSPORT=stdio node dist/server.js",
-    "dev": "tsx src/server.ts",
+    "dev:see": "tsx src/server.ts",
     "dev:stdio": "MCP_TRANSPORT=stdio tsx src/server.ts"
   },
   "dependencies": {

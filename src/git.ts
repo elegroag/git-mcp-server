@@ -125,3 +125,130 @@ export async function git_branch(
     .filter((l) => l.length > 0)
     .join("\n");
 }
+
+// --- Nuevas herramientas: fetch, pull, push ---
+
+export async function git_fetch(repo_path: string, remote?: string, refspec?: string) {
+  const args = ["fetch"] as string[];
+  if (remote) args.push(remote);
+  if (refspec) args.push(refspec);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_pull(
+  repo_path: string,
+  remote?: string,
+  branch?: string,
+  rebase?: boolean
+) {
+  const args = ["pull"] as string[];
+  if (rebase) args.push("--rebase");
+  if (remote) args.push(remote);
+  if (branch) args.push(branch);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_push(
+  repo_path: string,
+  remote?: string,
+  branch?: string,
+  set_upstream?: boolean,
+  force?: boolean
+) {
+  const args = ["push"] as string[];
+  if (set_upstream) args.push("--set-upstream");
+  if (force) args.push("--force-with-lease");
+  if (remote) args.push(remote);
+  if (branch) args.push(branch);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+// --- Segundo lote: stash, merge, rebase, restore, rm, mv ---
+
+export async function git_stash(
+  repo_path: string,
+  action: "save" | "list" | "apply" | "pop" | "drop",
+  message?: string,
+  stash_ref?: string
+) {
+  let args: string[] = ["stash"];
+  if (action === "list") {
+    args.push("list");
+  } else if (action === "apply" || action === "pop" || action === "drop") {
+    args.push(action);
+    if (stash_ref) args.push(stash_ref);
+  } else if (action === "save") {
+    // Moderno: usar `push` con mensaje
+    args.push("push");
+    if (message) {
+      args.push("-m", message);
+    }
+  }
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_merge(repo_path: string, target: string, no_ff?: boolean, commit_msg?: string) {
+  if (!target) throw new Error("target es requerido");
+  const args = ["merge"] as string[];
+  if (no_ff) args.push("--no-ff");
+  if (commit_msg) {
+    args.push("-m", commit_msg);
+  }
+  args.push(target);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_rebase(
+  repo_path: string,
+  onto: string | undefined,
+  interactive?: boolean,
+  action: "start" | "continue" | "abort" = "start"
+) {
+  if (action === "continue") {
+    return await runGit(repo_path, ["rebase", "--continue"]);
+  }
+  if (action === "abort") {
+    return await runGit(repo_path, ["rebase", "--abort"]);
+  }
+  // start
+  if (!onto) throw new Error("onto es requerido para iniciar rebase");
+  const args = ["rebase"] as string[];
+  if (interactive) args.push("-i");
+  args.push(onto);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_restore(repo_path: string, paths: string[], staged?: boolean, source?: string) {
+  if (!Array.isArray(paths) || paths.length === 0) throw new Error("paths debe tener al menos un elemento");
+  const args = ["restore"] as string[];
+  if (staged) args.push("--staged");
+  if (source) {
+    args.push("--source", source);
+  }
+  args.push("--", ...paths);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_rm(repo_path: string, paths: string[], cached?: boolean, force?: boolean) {
+  if (!Array.isArray(paths) || paths.length === 0) throw new Error("paths debe tener al menos un elemento");
+  const args = ["rm"] as string[];
+  if (cached) args.push("--cached");
+  if (force) args.push("--force");
+  args.push(...paths);
+  const out = await runGit(repo_path, args);
+  return out;
+}
+
+export async function git_mv(repo_path: string, from: string, to: string) {
+  if (!from || !to) throw new Error("from y to son requeridos");
+  const args = ["mv", from, to];
+  const out = await runGit(repo_path, args);
+  return out;
+}

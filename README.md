@@ -70,6 +70,18 @@ Nombre: `mcp-server-git`
 - git_init(repo_path)
 - git_branch(repo_path, branch_type: "local"|"remote"|"all", contains?, not_contains?)
 
+### Nuevo lote de herramientas
+
+- git_fetch(repo_path, remote?, refspec?)
+- git_pull(repo_path, remote?, branch?, rebase?)
+- git_push(repo_path, remote?, branch?, set_upstream?, force?)
+- git_stash(repo_path, action: "save"|"list"|"apply"|"pop"|"drop", message?, stash_ref?)
+- git_merge(repo_path, target, no_ff?, commit_msg?)
+- git_rebase(repo_path, onto?, interactive?, action?: "start"|"continue"|"abort")
+- git_restore(repo_path, paths[], staged?, source?)
+- git_rm(repo_path, paths[], cached?, force?)
+- git_mv(repo_path, from, to)
+
 ## Notas
 
 - repo_path debe existir (para git_init, debe ser directorio).
