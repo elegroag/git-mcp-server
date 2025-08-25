@@ -37,6 +37,12 @@ const USE_STDIO =
   process.argv.includes("--stdio") ||
   (/^(1|true)$/i).test(process.env.USE_STDIO ?? "");
 
+// Endpoint POST para mensajes (SSE legacy). El GET se mantiene en SSE_PATH
+const POST_PATH = process.env.SSE_POST_PATH || "/messages";
+
+// Mapa de sesión -> transporte para manejar POST por sesión
+const sseTransports = new Map<string, SSEServerTransport>();
+
 // Instancia del servidor MCP
 const mcp = new McpServer(
   {
@@ -324,10 +330,52 @@ mcp.registerTool(
       return;
     }
 
-    if (req.method === "GET" && new URL(req.url, `http://${req.headers.host}`).pathname === SSE_PATH) {
-      // Conectar transporte SSE (SDK >= 1.17: endpoint + response)
-      const transport = new SSEServerTransport(SSE_PATH, res);
-      await mcp.connect(transport); // Maneja handshake + sesión
+    const url = new URL(req.url, `http://${req.headers.host}`);
+
+    if (req.method === "GET" && url.pathname === SSE_PATH) {
+      // Establece conexión SSE y publica el endpoint POST para mensajes
+      const transport = new SSEServerTransport(POST_PATH, res);
+      sseTransports.set(transport.sessionId, transport);
+      res.on("close", () => {
+        sseTransports.delete(transport.sessionId);
+      });
+      await mcp.connect(transport); // Maneja handshake + sesión (SSE legacy)
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === POST_PATH) {
+      // Manejar mensajes entrantes del cliente (SSE legacy)
+      const sessionId = url.searchParams.get("sessionId");
+      if (!sessionId) {
+        res.statusCode = 400;
+        res.end("Missing sessionId");
+        return;
+      }
+      const transport = sseTransports.get(sessionId);
+      if (!transport) {
+        res.statusCode = 400;
+        res.end("No transport found for sessionId");
+        return;
+      }
+      try {
+        const body = await new Promise<any>((resolve, reject) => {
+          let data = "";
+          req.on("data", (chunk) => (data += chunk));
+          req.on("end", () => {
+            if (!data) return resolve(undefined);
+            try {
+              resolve(JSON.parse(data));
+            } catch (e) {
+              reject(e);
+            }
+          });
+          req.on("error", reject);
+        });
+        await transport.handlePostMessage(req, res, body);
+      } catch (err) {
+        res.statusCode = 500;
+        res.end("Internal Server Error");
+      }
       return;
     }
 
@@ -343,7 +391,7 @@ mcp.registerTool(
 
   httpServer.listen(PORT, () => {
     // eslint-disable-next-line no-console
-    console.log(`mcp-server-git SSE escuchando en http://localhost:${PORT}${SSE_PATH}`);
+    console.log(`mcp-server-git SSE escuchando en http://localhost:${PORT}${SSE_PATH} (POST mensajes en ${POST_PATH})`);
   });
 })().catch((err) => {
   // eslint-disable-next-line no-console
